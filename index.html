@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Notas com Lembrete</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --bg: #f8fafc;
+            --accent: #f59e0b;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            margin: 0;
+            background: var(--bg);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Cabeçalho e Abas */
+        .tabs-bar {
+            background: white;
+            display: flex;
+            align-items: center;
+            border-bottom: 2px solid #e2e8f0;
+            padding: 5px 10px 0;
+        }
+
+        .tabs-wrapper {
+            display: flex;
+            overflow-x: auto;
+            gap: 8px;
+            flex: 1;
+            scrollbar-width: none;
+        }
+        .tabs-wrapper::-webkit-scrollbar { display: none; }
+
+        .tab {
+            padding: 10px 15px;
+            background: #f1f5f9;
+            border-radius: 8px 8px 0 0;
+            white-space: nowrap;
+            font-size: 14px;
+            color: #64748b;
+            cursor: pointer;
+            border: 1px solid transparent;
+            border-bottom: none;
+        }
+
+        .tab.active {
+            background: white;
+            color: var(--primary);
+            font-weight: bold;
+            border-color: #e2e8f0;
+            position: relative;
+            z-index: 2;
+        }
+
+        .btn-add {
+            background: var(--primary);
+            color: white;
+            border: none;
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            margin-bottom: 5px;
+            font-size: 20px;
+            cursor: pointer;
+        }
+
+        /* Área de Edição */
+        .editor-container {
+            flex: 1;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .date-input-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #fff;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        input[type="date"] {
+            border: 1px solid #cbd5e1;
+            padding: 5px;
+            border-radius: 5px;
+            font-family: inherit;
+        }
+
+        textarea {
+            flex: 1;
+            border: none;
+            background: transparent;
+            font-size: 18px;
+            outline: none;
+            resize: none;
+            line-height: 1.6;
+        }
+
+        /* Rodapé */
+        .footer {
+            padding: 10px 15px;
+            background: white;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .btn-delete { background: #fee2e2; color: #ef4444; border: none; padding: 8px 12px; border-radius: 6px; }
+    </style>
+</head>
+<body>
+
+<div class="tabs-bar">
+    <div id="tabsList" class="tabs-wrapper"></div>
+    <button class="btn-add" onclick="createNewNote()">+</button>
+</div>
+
+<div class="editor-container">
+    <div class="date-input-group">
+        <label style="font-size: 12px; color: #64748b;">Lembrar em:</label>
+        <input type="date" id="noteDate" onchange="updateNoteData()">
+    </div>
+    <textarea id="editor" placeholder="Escreva sua nota aqui..." oninput="updateNoteData()"></textarea>
+</div>
+
+<div class="footer">
+    <span id="notifStatus" style="font-size: 12px; color: var(--accent);"></span>
+    <button class="btn-delete" onclick="deleteNote()">Excluir</button>
+</div>
+
+<script>
+    let notes = JSON.parse(localStorage.getItem('tabNotes')) || [{ id: Date.now(), text: "", date: "" }];
+    let activeId = notes[0].id;
+
+    const editor = document.getElementById('editor');
+    const noteDate = document.getElementById('noteDate');
+    const tabsList = document.getElementById('tabsList');
+    const notifStatus = document.getElementById('notifStatus');
+
+    function init() {
+        checkNotifications();
+        render();
+    }
+
+    function render() {
+        tabsList.innerHTML = '';
+        notes.forEach((note, index) => {
+            const tab = document.createElement('div');
+            tab.className = `tab ${note.id === activeId ? 'active' : ''}`;
+            const title = note.text.split('\n')[0].substring(0, 10) || `Nota ${index + 1}`;
+            tab.innerText = title;
+            tab.onclick = () => switchTab(note.id);
+            tabsList.appendChild(tab);
+        });
+
+        const activeNote = notes.find(n => n.id === activeId);
+        if (activeNote) {
+            editor.value = activeNote.text;
+            noteDate.value = activeNote.date;
+        }
+        
+        localStorage.setItem('tabNotes', JSON.stringify(notes));
+    }
+
+    function createNewNote() {
+        const newNote = { id: Date.now(), text: "", date: "" };
+        notes.push(newNote);
+        activeId = newNote.id;
+        render();
+    }
+
+    function switchTab(id) {
+        activeId = id;
+        render();
+    }
+
+    function updateNoteData() {
+        const note = notes.find(n => n.id === activeId);
+        if (note) {
+            note.text = editor.value;
+            note.date = noteDate.value;
+            localStorage.setItem('tabNotes', JSON.stringify(notes));
+            renderTabsOnly(); // Atualiza títulos das abas sem perder o foco
+            checkNotifications();
+        }
+    }
+
+    function renderTabsOnly() {
+        const tabs = document.querySelectorAll('.tab');
+        notes.forEach((note, i) => {
+            const title = note.text.split('\n')[0].substring(0, 10) || `Nota ${i + 1}`;
+            if(tabs[i]) tabs[i].innerText = title;
+        });
+    }
+
+    function deleteNote() {
+        if (notes.length <= 1) return alert("Mantenha ao menos uma nota.");
+        if (confirm("Excluir esta nota?")) {
+            notes = notes.filter(n => n.id !== activeId);
+            activeId = notes[0].id;
+            render();
+        }
+    }
+
+    // Lógica de Notificação (Um dia antes)
+    function checkNotifications() {
+        notifStatus.innerText = "";
+        const today = new Date();
+        today.setHours(0,0,0,0);
+
+        const tomorrow = new Date(today);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        const tomorrowStr = tomorrow.toISOString().split('T')[0];
+
+        notes.forEach(note => {
+            if (note.date === tomorrowStr) {
+                notifStatus.innerText = "⚠️ Existe nota vencendo amanhã!";
+                // Se quiser notificação de sistema:
+                if (Notification.permission === "granted") {
+                    new Notification("Lembrete de Nota", { body: `A nota "${note.text.substring(0,20)}..." vence amanhã!` });
+                }
+            }
+        });
+    }
+
+    // Pedir permissão para notificações de sistema
+    if ("Notification" in window && Notification.permission !== "denied") {
+        Notification.requestPermission();
+    }
+
+    init();
+</script>
+
+</body>
+</html>
